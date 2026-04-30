@@ -1,0 +1,27 @@
+# Build artifacts
+target/
+*.jar
+*.war
+
+# IDE & OS noise
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore
+
+# Secrets — never bake these into the image
+*.env
+.env*
+secrets/
+**/application-local.properties
+**/application-local.yml
+
+# Docs & scripts (not needed in image)
+*.md
+docs/
+scripts/
