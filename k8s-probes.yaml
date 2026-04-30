@@ -1,0 +1,72 @@
+# Kubernetes liveness & readiness probes for the hardened Spring Boot image.
+# distroless has no curl/wget, so probes use HTTP directly via the kubelet.
+# Spring Boot Actuator must have management.endpoint.health.probes.enabled=true
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: springboot-hardened-image
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: springboot-hardened-image
+  template:
+    metadata:
+      labels:
+        app: springboot-hardened-image
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: app
+          image: springboot-hardened-image:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "2000m"
+
+          # Spring Boot Actuator health probes
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 3
+
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

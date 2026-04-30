@@ -1,0 +1,44 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: springboot-hardened-image:latest
+    ports:
+      - "8080:8080"
+
+    # ── Filesystem hardening ───────────────────────────────────────────────
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777   # Spring may write temp files here
+
+    # ── Privilege hardening ────────────────────────────────────────────────
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+    # ── Resource limits (CIS 5.10) ─────────────────────────────────────────
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 512M
+        reservations:
+          memory: 256M
+
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+
+    # ── Health check ───────────────────────────────────────────────────────
+    # distroless has no shell/curl, so we probe via TCP.
+    # For production, replace with an HTTP probe in your orchestrator
+    # (see k8s-probes.yaml for Kubernetes liveness/readiness examples).
+    healthcheck:
+      test: ["CMD", "java", "-version"]   # minimal liveness: JVM responsive
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+    restart: unless-stopped

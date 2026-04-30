@@ -1,0 +1,90 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: springboot-hardened-image
+  labels:
+    app: springboot-hardened-image
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: springboot-hardened-image
+  template:
+    metadata:
+      labels:
+        app: springboot-hardened-image
+    spec:
+      automountServiceAccountToken: false  # CIS 5.1.6: no token unless required
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532           # distroless nonroot UID
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault    # CIS 5.7.2: apply default seccomp profile
+
+      containers:
+        - name: app
+          image: springboot-hardened-image:latest
+          imagePullPolicy: Always
+
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+
+          securityContext:
+            allowPrivilegeEscalation: false   # CIS 5.2.5
+            readOnlyRootFilesystem: true       # CIS 5.2.6
+            capabilities:
+              drop:
+                - ALL                         # CIS 5.2.7
+
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 512Mi
+
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp               # writable scratch space for Spring
+
+          # HTTP probes work without curl/shell in distroless
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 3
+
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: springboot-hardened-image
+spec:
+  selector:
+    app: springboot-hardened-image
+  ports:
+    - port: 80
+      targetPort: 8080
+  type: ClusterIP

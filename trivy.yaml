@@ -1,0 +1,22 @@
+scan:
+  scanners:
+    - vuln
+    - misconfig
+    - secret
+
+severity:
+  - CRITICAL
+  - HIGH
+
+# Fail the build on any CRITICAL or HIGH finding
+exit-code: 1
+
+# Ignore unfixed vulnerabilities (they can't be patched yet)
+ignore-unfixed: true
+
+# Only scan the final image layer, not intermediate build layers
+image:
+  removed-pkgs: true
+
+# Output formats — human-readable table by default; add sarif for CI
+format: table
